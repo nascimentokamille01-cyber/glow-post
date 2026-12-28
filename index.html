@@ -25,7 +25,7 @@ nav{padding-bottom:max(6px,env(safe-area-inset-bottom))!important}
 </style>
 <meta name="theme-color" content="#ffffff"><meta name="apple-mobile-web-app-title" content="Glow Post"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icone-180.png"><link rel="icon" href="icone-192.png">
-<script src="glow.js"></script>
+<script src="glow.js?v=b989ac5a"></script>
 </head>
 <body>
 <style>
@@ -243,7 +243,8 @@ const regSW=()=>Promise.race([navigator.serviceWorker.ready,new Promise((_,n)=>s
 const mandaInsc=(i,ola)=>{const j=i.toJSON();return window.glowAvisos.liga({p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth,p_ola:ola})};
 async function veAvisos(){
   const ios=/iPhone|iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-  if(!window.glowAvisos||!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))av1=window.glowAvisos&&ios&&!navigator.standalone?'icone':'nao';
+  if(!window.glowAvisos)av1='velho';
+  else if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))av1=ios&&!navigator.standalone?'icone':'nao';
   else if(Notification.permission==='denied')av1='negado';
   else{av1='off';if(Notification.permission==='granted')try{const i=await (await regSW()).pushManager.getSubscription();if(i){await mandaInsc(i,false);av1='on'}}catch(e){}}
   pintaAvisos();if(S.view==='inicio'&&!S.sheet)render();
@@ -258,8 +259,9 @@ async function ligaAvisos(b){
   pintaAvisos();render();
 }
 async function desligaAvisos(){try{const i=await (await regSW()).pushManager.getSubscription();if(i){await window.glowAvisos.desliga(i.endpoint);await i.unsubscribe()}av1='off'}catch(e){err('Não desligou. Confere a internet e tenta de novo.')}pintaAvisos()}
-const TXA={'':'Vendo se já está ligado...',nao:'Esse aparelho ou navegador não recebe notificações. No iPhone, precisa do iOS 16.4 ou mais novo.',icone:'No iPhone, funciona só pelo ícone: toca em compartilhar, "Adicionar à Tela de Início", e abre o Glow Post por lá.',negado:'Estão bloqueadas. Libera o Glow Post nos ajustes de notificação do celular e abre o app de novo.',off:'Mensagens, comentários, posts, prazos e hora de postar, mesmo com o app fechado.',on:'Ligadas neste aparelho.'};
-function pintaAvisos(){const b=$('#avs',sheet);if(b)b.innerHTML=`<p class="dica" style="margin:0">${TXA[av1]}</p>${av1==='off'?'<button type="button" class="btn" style="width:100%;margin-top:10px" data-ligaav>Ativar notificações</button>':av1==='on'?'<button type="button" class="btn line" style="width:100%;margin-top:10px" data-desligaav>Desligar neste aparelho</button>':''}`}
+const faltaAv=()=>[['serviceWorker' in navigator,'serviço'],['PushManager' in window,'envio'],['Notification' in window,'permissão']].filter(x=>!x[0]).map(x=>x[1]).join(', ');
+const TXA={velho:'Falta terminar de atualizar o app. Fecha, espera uns minutos e abre de novo.','':'Vendo se já está ligado...',nao:'Esse aparelho ou navegador não recebe notificações. No iPhone, precisa do iOS 16.4 ou mais novo.',icone:'No iPhone, funciona só pelo ícone: toca em compartilhar, "Adicionar à Tela de Início", e abre o Glow Post por lá.',negado:'Estão bloqueadas. Libera o Glow Post nos ajustes de notificação do celular e abre o app de novo.',off:'Mensagens, comentários, posts, prazos e hora de postar, mesmo com o app fechado.',on:'Ligadas neste aparelho.'};
+function pintaAvisos(){const b=$('#avs',sheet);if(b)b.innerHTML=`<p class="dica" style="margin:0">${TXA[av1]}${av1==='nao'?' Falta neste aparelho: '+faltaAv()+'.':''}</p>${av1==='off'?'<button type="button" class="btn" style="width:100%;margin-top:10px" data-ligaav>Ativar notificações</button>':av1==='on'?'<button type="button" class="btn line" style="width:100%;margin-top:10px" data-desligaav>Desligar neste aparelho</button>':''}`}
 let semConvite=false;try{semConvite=localStorage.getItem('glow-convite')==='nao'}catch(e){}
 const conviteV=()=>av1==='off'&&!semConvite?`<div class="card av2" style="margin-bottom:18px;flex-wrap:wrap"><span class="g" style="flex-basis:100%"><b>Quer receber os avisos no celular?</b><small>${TXA.off}</small></span><button class="btn" style="flex:1" data-ligaav>Ativar notificações</button><button class="ok" data-semconvite>Agora não</button></div>`:'';
 /* Toque na notificação: "papo", "agenda", "ideias", "inicio" ou "post:perfil:id" */
