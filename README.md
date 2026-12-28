@@ -1,2 +1,3 @@
-# glow-post
-meu app de conteúdo 
+# Glow Post
+
+App de conteúdo.
