@@ -236,6 +236,44 @@ const guarda=()=>{try{return JSON.parse(localStorage.getItem('glow-prefs'))||{}}
 const aplica=n=>{prefs={...prefs,...n};if(!mexeu)S.month=prefs.vista!=='semana';try{localStorage.setItem('glow-prefs',JSON.stringify(prefs))}catch(e){}};
 const salvaPrefs=async n=>{aplica(n);try{if(!prefDoc)throw 0;await prefDoc.set({...prefs});err('')}catch(e){err('Mudou só neste aparelho. Não consegui salvar na sua conta agora.')}};
 const linha=(a,b)=>`<div class="acesso"><b>${a}</b><span>${b}</span></div>`;
+/* Notificações no celular: quem envia é o Supabase; aqui só liga, desliga e abre no lugar certo */
+let av1='';/* '' ainda vendo, 'nao' sem suporte, 'icone' precisa abrir pelo ícone, 'negado', 'off', 'on' */
+const b64=t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+const regSW=()=>Promise.race([navigator.serviceWorker.ready,new Promise((_,n)=>setTimeout(()=>n(new Error('sw')),8000))]);
+const mandaInsc=(i,ola)=>{const j=i.toJSON();return window.glowAvisos.liga({p_endpoint:j.endpoint,p_p256dh:j.keys.p256dh,p_auth:j.keys.auth,p_ola:ola})};
+async function veAvisos(){
+  const ios=/iPhone|iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  if(!window.glowAvisos||!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))av1=window.glowAvisos&&ios&&!navigator.standalone?'icone':'nao';
+  else if(Notification.permission==='denied')av1='negado';
+  else{av1='off';if(Notification.permission==='granted')try{const i=await (await regSW()).pushManager.getSubscription();if(i){await mandaInsc(i,false);av1='on'}}catch(e){}}
+  pintaAvisos();if(S.view==='inicio'&&!S.sheet)render();
+}
+async function ligaAvisos(b){
+  const t=b.textContent;b.disabled=true;b.textContent='Ligando...';err('');
+  try{
+    if(await Notification.requestPermission()!=='granted'){av1=Notification.permission==='denied'?'negado':'off';throw {msg:'O celular não deixou. Libera as notificações do Glow Post nos ajustes do celular.'}}
+    const pm=(await regSW()).pushManager,i=await pm.getSubscription()||await pm.subscribe({userVisibleOnly:true,applicationServerKey:b64(await window.glowAvisos.chave())});
+    await mandaInsc(i,true);av1='on';
+  }catch(e){const m=e?.msg||'Não consegui ligar agora. Confere a internet e tenta de novo.';b.disabled=false;b.textContent=t;pintaAvisos();if(S.sheet)err(m);else b.textContent='Não ligou. Tentar de novo';return}
+  pintaAvisos();render();
+}
+async function desligaAvisos(){try{const i=await (await regSW()).pushManager.getSubscription();if(i){await window.glowAvisos.desliga(i.endpoint);await i.unsubscribe()}av1='off'}catch(e){err('Não desligou. Confere a internet e tenta de novo.')}pintaAvisos()}
+const TXA={'':'Vendo se já está ligado...',nao:'Esse aparelho ou navegador não recebe notificações. No iPhone, precisa do iOS 16.4 ou mais novo.',icone:'No iPhone, funciona só pelo ícone: toca em compartilhar, "Adicionar à Tela de Início", e abre o Glow Post por lá.',negado:'Estão bloqueadas. Libera o Glow Post nos ajustes de notificação do celular e abre o app de novo.',off:'Mensagens, comentários, posts, prazos e hora de postar, mesmo com o app fechado.',on:'Ligadas neste aparelho.'};
+function pintaAvisos(){const b=$('#avs',sheet);if(b)b.innerHTML=`<p class="dica" style="margin:0">${TXA[av1]}</p>${av1==='off'?'<button type="button" class="btn" style="width:100%;margin-top:10px" data-ligaav>Ativar notificações</button>':av1==='on'?'<button type="button" class="btn line" style="width:100%;margin-top:10px" data-desligaav>Desligar neste aparelho</button>':''}`}
+let semConvite=false;try{semConvite=localStorage.getItem('glow-convite')==='nao'}catch(e){}
+const conviteV=()=>av1==='off'&&!semConvite?`<div class="card av2" style="margin-bottom:18px;flex-wrap:wrap"><span class="g" style="flex-basis:100%"><b>Quer receber os avisos no celular?</b><small>${TXA.off}</small></span><button class="btn" style="flex:1" data-ligaav>Ativar notificações</button><button class="ok" data-semconvite>Agora não</button></div>`:'';
+/* Toque na notificação: "papo", "agenda", "ideias", "inicio" ou "post:perfil:id" */
+let abrir='';
+function vaiPra(a){abrir=a||'';abreAviso()}
+function abreAviso(){
+  if(!abrir||loading())return;const [k,p,id]=abrir.split(':');abrir='';if(sheet.open)closeSheet();
+  if(k==='papo'){S.prof='faculdade';S.view='papo'}
+  else if(k==='agenda'||k==='ideias'){S.prof='faculdade';S.view=k}
+  else S.view='inicio';
+  render();scrollTo(0,k==='papo'?document.body.scrollHeight:0);
+  if(k==='post'&&(p==='faculdade'||(p==='pessoal'&&owner))&&acha(p,id))openSheet({t:'previa',p,id,d:{}});
+}
+navigator.serviceWorker?.addEventListener('message',e=>{if(typeof e.data?.abre==='string')vaiPra(e.data.abre)});
 const loading=()=>owner?!(ready.pessoal&&ready.faculdade):!ready.faculdade;
 
 /* Avisos: ficam na parte da faculdade, que é a que as duas enxergam */
@@ -296,7 +334,7 @@ function inicio(){
   return `<div class="top"><span class="brand"><span class="ico">${bow(32)}</span>Glow Post</span>${av()}</div>
   <h1 class="hi">Oi${nome?', '+esc(nome):'!'}</h1>
   <p class="sub">${loading()?'Buscando suas coisinhas...':t.length?`Tem ${t.length} ${t.length>1?'coisinhas':'coisinha'} te esperando.`:'Nada pendente por aqui.'}</p>
-  ${loading()?'':t.length?`<ul class="list">${t.map((o,i)=>`<li><button class="card ${o.p==='faculdade'?'pf':'pp'}" data-post="${esc(o.x.id)}" data-p="${o.p}"><span class="tile ${i?'':'hot'}">${svg(I[o.ico])}</span><span class="g"><b>${esc(o.txt)}</b><small>${NOME[o.p]}, ${o.x.type==='post'?qd(o.p,o.x):quando(o.x)}</small></span>${svg(I.r,20)}</button></li>`).join('')}</ul>`:`<div class="empty"><h2>Tudo em dia</h2>${owner?`Que tal guardar uma ideia ou marcar o próximo post?<br><button class="btn" data-new="post">${svg(I.plus,20)}Marcar um post</button>`:'Quando a Kami marcar uma gravação, aparece aqui.'}</div>`}
+  ${loading()?'':conviteV()}${loading()?'':t.length?`<ul class="list">${t.map((o,i)=>`<li><button class="card ${o.p==='faculdade'?'pf':'pp'}" data-post="${esc(o.x.id)}" data-p="${o.p}"><span class="tile ${i?'':'hot'}">${svg(I[o.ico])}</span><span class="g"><b>${esc(o.txt)}</b><small>${NOME[o.p]}, ${o.x.type==='post'?qd(o.p,o.x):quando(o.x)}</small></span>${svg(I.r,20)}</button></li>`).join('')}</ul>`:`<div class="empty"><h2>Tudo em dia</h2>${owner?`Que tal guardar uma ideia ou marcar o próximo post?<br><button class="btn" data-new="post">${svg(I.plus,20)}Marcar um post</button>`:'Quando a Kami marcar uma gravação, aparece aqui.'}</div>`}
   ${!loading()&&all?`<button class="next ${all.p==='faculdade'?'pf':''}" data-post="${esc(all.x.id)}" data-p="${all.p}">Próximo da agenda: ${quando(all.x)}<span class="serif">${String(all.x.title).split(/(\d+)/).map((t,i)=>i%2?`<i class="num">${t}</i>`:esc(t)).join('')}</span></button>`:''}${loading()?'':previas()}${loading()?'':comsV()}${avisosV()}`;
 }
 /* Prévia: o post como se já estivesse no feed, no início, na aba Posts e na ficha */
@@ -676,6 +714,7 @@ function openSheet(o){
   if(o.t==='conf')sheet.innerHTML=`<form novalidate><div class="row"><h2 id="st">Configurações</h2><button type="button" class="x" data-close aria-label="Fechar">${svg(I.x,20)}</button></div>
     ${owner?`<section><span class="fl">Quem tem acesso</span>${linha('Pessoal','Só você.')}<div class="acesso"><b>Faculdade</b><span>Você e quem estiver aqui embaixo.</span><div id="ac"><p class="dica">Buscando...</p></div></div></section>`:`<section><span class="fl">Seu acesso</span>${linha('Faculdade','Agenda e ideias')}</section>`}
     <div><span class="fl">A agenda abre em</span>${chips('vista',['Mês','Semana'],prefs.vista==='semana'?1:0)}</div>
+    <section><span class="fl">Notificações no celular</span><div id="avs"></div></section>
     <div><span class="fl">Brilhinho de varinha</span>${chips('som',['Ligado','Desligado'],prefs.som?0:1)}</div>
     ${owner?`<section><span class="fl">Colar da Cacau</span><button type="button" class="btn line" style="width:100%" data-abrecola>Colar da Cacau</button></section><div><label for="f-cl">Link da conversa com a Cacau</label><input id="f-cl" name="link" inputmode="url" autocomplete="off" placeholder="https://claude.ai/..." value="${esc(d.link??prefs.link)}"><p class="dica">Sem link, abre uma conversa nova.</p></div><div><label for="f-ig">Seu @ na prévia</label><input id="f-ig" name="ig" autocapitalize="off" autocomplete="off" maxlength="40" value="${esc(d.ig??prefs.ig)}"></div><div><label for="f-igf">@ da faculdade na prévia</label><input id="f-igf" name="igf" autocapitalize="off" autocomplete="off" maxlength="40" value="${esc(d.igf??prefs.igf)}"><button type="button" class="btn line" style="margin-top:12px;width:100%" data-salvalink>Salvar</button></div>`:''}<button type="button" class="del" data-sair>Sair da conta</button>
     <p class="err" role="alert" hidden></p></form>`;
@@ -727,7 +766,7 @@ function openSheet(o){
     ${safe(d.link)?`<a href="${esc(d.link)}" target="_blank" rel="noopener">Abrir link</a>`:''}
     <p class="err" role="alert" hidden></p><div class="acts"><button class="btn">${d.insp?'Salvar inspiração':'Salvar ideia'}</button>${edit?`<button type="button" class="btn line" data-virar>${d.insp?'Usar em outro tema':'Virar post'}</button><button type="button" class="del" data-del>${d.insp?'Apagar inspiração':'Apagar ideia'}</button>`:''}</div></form>`;
   if(o.t==='conf'&&owner)acessos();
-  listaComs();
+  listaComs();if(o.t==='conf')pintaAvisos();
   sheet.classList.toggle('fac',(o.cor||p)==='faculdade');sheet.classList.toggle('cac',!!o.cac);sheet.classList.toggle('lav',o.t==='previa'&&p==='pessoal'&&(S.view==='papo'||!owner));
   if(!sheet.open)sheet.showModal();
 }
@@ -924,7 +963,9 @@ sheet.addEventListener('submit',async e=>{
 sheet.addEventListener('click',async e=>{
   const t=e.target.closest('button'),o=S.sheet;if(!t||!o)return;
   if('close' in t.dataset)return closeSheet();
-  if('sair' in t.dataset)return glowAcesso.sair();
+  if('ligaav' in t.dataset)return ligaAvisos(t);
+  if('desligaav' in t.dataset){t.disabled=true;return desligaAvisos()}
+  if('sair' in t.dataset){t.disabled=true;if(av1==='on')await Promise.race([desligaAvisos(),new Promise(k=>setTimeout(k,4000))]);return glowAcesso.sair()}
   if(t.dataset.chave){const v=t.getAttribute('aria-checked')!=='true';t.disabled=true;err('');try{if(!(await glowAcesso.muda(t.dataset.chave,v)).length)throw 0;t.setAttribute('aria-checked',v)}catch(e){err('Não mudou. Tenta de novo.')}t.disabled=false;return}
   if('poe' in t.dataset){const v=$('#f-ac',sheet).value.trim();if(!/^\S+@\S+\.\S+$/.test(v))return err('Confere o e-mail.');t.disabled=true;err('');try{await glowAcesso.poe(v);acessos()}catch(e){t.disabled=false;err('Não liberou. Tenta de novo.')}return}
   if('comenta' in t.dataset)return comenta();
@@ -981,6 +1022,8 @@ document.addEventListener('click',e=>{
   if('abre' in d&&S.view==='roteiros'&&owner)return openSheet({t:'temas',p:S.prof,d:{}});
   if('abre' in d)return menu($('#menu').hidden);
   menu(false);
+  if('ligaav' in d)return ligaAvisos(t);
+  if('semconvite' in d){semConvite=true;try{localStorage.setItem('glow-convite','nao')}catch(e){}return render()}
   if(d.view){S.view=d.view;render();scrollTo(0,0);if(d.view==='cacau')$('#f-cacau')?.focus()}
   else if(d.prof){S.prof=d.prof;render()}
   else if('conta' in d)openSheet({t:'conf',p:document.body.classList.contains('fac')?'faculdade':'pessoal',cac:S.view==='cacau',d:{}});
@@ -1031,6 +1074,7 @@ document.addEventListener('click',e=>{
 setInterval(()=>{if(!document.hidden)pula()},20000);
 let seen=today();document.addEventListener('visibilitychange',()=>{if(!document.hidden)pula();if(!document.hidden&&seen!==today()){if(S.sel===seen)S.sel=today();seen=today();render()}});
 
+let viuAv=false;
 async function connect(){
   const use=n=>window.claude?.use?.(n)??Promise.resolve(null);
   use('assets').then(a=>{assets=a}).catch(()=>{});use('sample').then(a=>{sample=a}).catch(()=>{});use('downloads').then(a=>{downloads=a}).catch(()=>{});
@@ -1041,9 +1085,9 @@ async function connect(){
   if(!db){clearTimeout(slow);problem='Não consegui abrir sua conta. Fecha e abre de novo.';render();return}
   if(user)user.id().then(async id=>{if(!id)return;eu=id;render();cDoc=db.doc('data/users/'+id+'/cacau');cDoc.get().then(s=>{const t=s.exists&&s.data().turns;if(Array.isArray(t)&&!conv.length){conv=t.filter(m=>m&&typeof m.content==='string'&&['user','assistant','feito'].includes(m.role)).map(m=>({role:m.role,content:m.content}));if(S.view==='cacau')listaCacau()}}).catch(()=>{});if(S.view==='papo')listaMsgs();prefDoc=db.doc('data/users/'+id+'/prefs');const s=await prefDoc.get();if(s.exists){const v=s.data();aplica({vista:v.vista==='semana'?'semana':'mes',som:v.som!==false,link:linkOk(v.link)?v.link:'',ig:v.ig||prefs.ig,igf:v.igf||prefs.igf});if(!S.sheet)render()}}).catch(()=>{});
   for(const p of owner?['pessoal','faculdade']:['faculdade'])
-    db.collection(p).limit(1000).onSnapshot(s=>{data[p]=s.docs.map(d=>({...d.data(),id:d.id}));ready[p]=true;if(!loading()){clearTimeout(slow);problem=''}render()},()=>{clearTimeout(slow);problem='Não consegui buscar o que está salvo. Abre de novo daqui a pouco.';render()});
+    db.collection(p).limit(1000).onSnapshot(s=>{data[p]=s.docs.map(d=>({...d.data(),id:d.id}));ready[p]=true;if(!loading()){clearTimeout(slow);problem=''}render();if(!loading()){abreAviso();if(!av1&&!viuAv){viuAv=true;veAvisos()}}},()=>{clearTimeout(slow);problem='Não consegui buscar o que está salvo. Abre de novo daqui a pouco.';render()});
 }
-function start(d){aplica(guarda());if(d?.S){mexeu=true;S={...S,...d.S,sheet:null}}render();if(d?.S?.sheet)openSheet(d.S.sheet);connect()}
+function start(d){const h=/^#abre=([\w:-]{1,140})$/.exec(location.hash);if(h){abrir=h[1];history.replaceState(null,'',location.pathname)}aplica(guarda());if(d?.S){mexeu=true;S={...S,...d.S,sheet:null}}render();if(d?.S?.sheet)openSheet(d.S.sheet);connect()}
 const hot=window.claude?.hot;
 hot?.snapshot?.(()=>JSON.parse(JSON.stringify({S})));
 hot?.ready?hot.ready(start):start(hot?.data);
