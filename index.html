@@ -316,9 +316,15 @@ function previas(){
   const l=['pessoal','faculdade'].flatMap(p=>posts(p).filter(x=>st(x)===2).map(x=>({x,p}))).sort((a,b)=>ordem(a.x,b.x)).slice(0,4);if(!l.length)return '';
   return `<h2 class="lab" style="margin-top:26px">Vai ficar assim</h2><div class="igs">${l.map(({x,p})=>{const c=clips(p,x.id,'editado');return igCard(x,p,`<div class="iga">${owner?`${x.format==='Stories'?'':x.caption?`<button data-copleg="${esc(x.id)}" data-p="${p}">Copiar legenda</button>`:`<button data-legenda="${esc(x.id)}" data-p="${p}">Escrever legenda</button>`}<button data-video="${esc(x.id)}" data-p="${p}">${c.length?'Salvar na galeria':'Mandar arquivo'}</button>${p==='pessoal'&&!agd(x)?`<button data-agendei="${esc(x.id)}">Já agendei</button>`:''}<button data-saiu="${esc(x.id)}" data-p="${p}">${p==='pessoal'?'Já foi postado':'Já enviei pro Drive'}</button>`:`<button data-prev="${esc(x.id)}" data-p="${p}">Dar minha opinião</button>`}</div>`)}).join('')}</div>`;
 }
+const quadro=(p,x)=>{const c=imagens(p,x)[0];return `<button data-prev="${esc(x.id)}" data-p="${p}" aria-label="Prévia de ${esc(x.title)}">${c?c.media==='image'?`<img alt="" src="${B(c.asset)}">`:`<video muted playsinline preload="metadata" src="${B(c.asset)}#t=0.1"></video>`:esc(x.title)}<i>${dt(x.date).getDate()}/${dt(x.date).getMonth()+1}</i>${coments(x.id).length?`<i class="nc">${svg(I.papo,14)}${coments(x.id).length}<span class="so"> comentários</span></i>`:''}</button>`};
+/* Faculdade: só as prévias, num lugar só. Primeiro o que está pronto pra ver e opinar */
+function previasV(){
+  const p='faculdade',l=posts(p),sec=(t,a)=>a.length?`<h2 class="lab">${t}</h2><div class="fgrid">${a.map(x=>quadro(p,x)).join('')}</div>`:'';
+  return `<div class="top">${sw()}${av()}</div>${subP()}<h1 class="big">Prévias</h1><p class="sub" style="margin-bottom:0">Toca num post pra ver como vai ficar e comentar.</p>${!ready[p]?'<p class="sub">Buscando as prévias...</p>':l.length?sec('Prontos pra ver',l.filter(x=>st(x)===2))+sec('Ainda em produção',l.filter(x=>st(x)<2))+sec('Já enviados',l.filter(x=>st(x)===3).reverse()):`<div class="empty" style="margin-top:24px">${owner?'Marca um post da faculdade e a prévia dele aparece aqui.':'Quando a Kami marcar um post, a prévia aparece aqui.'}</div>`}`;
+}
 function gradeV(){
   const p='pessoal',l=posts(p).reverse();
-  return `<div class="top">${sw()}${av()}</div>${subP()}<h1 class="big">Grade</h1>${!ready[p]?'<p class="sub">Buscando seus posts...</p>':''}<div class="feedt">${fotinha(p,44)}<span><b>${esc(arroba(p))}</b><small>${l.length?p==='faculdade'?'Toca num post pra ver a prévia e comentar':'Toca num post pra ver a prévia e os comentários da Cacau':'Nenhum post ainda'}</small></span></div>${l.length?`<div class="fgrid">${l.map(x=>{const c=imagens(p,x)[0];return `<button data-prev="${esc(x.id)}" data-p="${p}" aria-label="Prévia de ${esc(x.title)}">${c?c.media==='image'?`<img alt="" src="${B(c.asset)}">`:`<video muted playsinline preload="metadata" src="${B(c.asset)}#t=0.1"></video>`:esc(x.title)}<i>${dt(x.date).getDate()}/${dt(x.date).getMonth()+1}</i>${coments(x.id).length?`<i class="nc">${svg(I.papo,14)}${coments(x.id).length}<span class="so"> comentários</span></i>`:''}</button>`}).join('')}</div>`:'<div class="empty">Marca um post e ele aparece no seu feed.</div>'}`;
+  return `<div class="top">${sw()}${av()}</div>${subP()}<h1 class="big">Grade</h1>${!ready[p]?'<p class="sub">Buscando seus posts...</p>':''}<div class="feedt">${fotinha(p,44)}<span><b>${esc(arroba(p))}</b><small>${l.length?p==='faculdade'?'Toca num post pra ver a prévia e comentar':'Toca num post pra ver a prévia e os comentários da Cacau':'Nenhum post ainda'}</small></span></div>${l.length?`<div class="fgrid">${l.map(x=>quadro(p,x)).join('')}</div>`:'<div class="empty">Marca um post e ele aparece no seu feed.</div>'}`;
 }
 document.addEventListener('scroll',e=>{const m=e.target;if(!m.classList?.contains('igm'))return;const i=Math.round(m.scrollLeft/m.clientWidth);m.parentNode.querySelectorAll('.pts i').forEach((p,k)=>p.classList.toggle('on',k===i))},true);
 function agenda(){
@@ -621,7 +627,7 @@ document.addEventListener('submit',e=>{if(e.target.id!=='cform')return;e.prevent
 document.addEventListener('input',e=>{if(e.target.id==='f-cacau'){e.target.style.height='auto';e.target.style.height=Math.min(140,e.target.scrollHeight+2)+'px'}});
 document.addEventListener('keydown',e=>{if(e.target.id==='f-cacau'&&e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&matchMedia('(pointer:fine)').matches){e.preventDefault();e.target.form.requestSubmit()}});
 /* Barra de baixo com cinco abas; cada par divide uma, com o botãozinho de trocar no alto */
-const PARES=()=>[[['ideias','Ideias'],['roteiros','Roteiros']],...(owner?[[['videos','Posts'],['legendas','Legendas']]]:[]),...(S.prof==='pessoal'&&owner?[[['grade','Grade'],['metricas','Métricas']]]:[])];
+const PARES=()=>[[['ideias','Ideias'],['roteiros','Roteiros']],[['videos','Posts'],...(owner?[['legendas','Legendas']]:[]),...(S.prof==='faculdade'?[['previas','Prévias']]:[])],...(S.prof==='pessoal'&&owner?[[['grade','Grade'],['metricas','Métricas']]]:[])];
 const parDe=v=>PARES().find(g=>g.some(t=>t[0]===v));
 const subP=()=>{const g=parDe(S.view);return g?`<div class="seg dark par2" role="group" aria-label="Trocar">${g.map(([v,t])=>`<button data-view="${v}" aria-pressed="${S.view===v}">${t}</button>`).join('')}</div>`:''};
 function videosV(){
@@ -638,9 +644,10 @@ function render(){
   document.body.classList.toggle('cac',S.view==='cacau');
   if(S.view==='cacau')document.body.classList.remove('fac');
   document.body.classList.toggle('lav',S.view==='papo');if(S.view==='papo')document.body.classList.remove('fac');
+  if(S.view==='grade'&&S.prof==='faculdade')S.view='previas';
   if(S.view!=='cacau'&&!tabs.some(t=>t[0]===S.view)&&!parDe(S.view))S.view=tabs.at(-1)[0];
   /* no bate-papo só a conversa muda, para não atrapalhar quem está digitando */
-  if(!(((S.view==='papo'&&$('#msgs'))||(S.view==='cacau'&&$('#cmsgs')))&&!problem))$('#app').innerHTML=(problem?`<div class="note" role="alert">${esc(problem)}</div>`:'')+({agenda,ideias:ideiasV,roteiros:roteirosV,videos:videosV,legendas:legendasV,metricas:metricasV,grade:gradeV,papo:papoV,cacau:cacauV}[S.view]||inicio)();
+  if(!(((S.view==='papo'&&$('#msgs'))||(S.view==='cacau'&&$('#cmsgs')))&&!problem))$('#app').innerHTML=(problem?`<div class="note" role="alert">${esc(problem)}</div>`:'')+({agenda,ideias:ideiasV,roteiros:roteirosV,videos:videosV,legendas:legendasV,metricas:metricasV,grade:gradeV,previas:previasV,papo:papoV,cacau:cacauV}[S.view]||inicio)();
   if(S.view==='papo')listaMsgs();
   if(S.view==='cacau')listaCacau();
   $('#cacau').href=linkOk(prefs.link)?prefs.link:'https://claude.ai/new';
