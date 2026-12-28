@@ -672,7 +672,7 @@ const chips=(k,opts,v)=>`<div class="chips" role="group">${opts.map((o,i)=>`<but
 const media=d=>(d.asset?(d.assetType==='video'?`<video class="media" controls playsinline src="${glowUrl(d.asset)}"></video>`:`<img class="media" alt="Print da ideia" src="${glowUrl(d.asset)}">`):'');
 const safe=l=>/^https:\/\//i.test(l||'');
 function openSheet(o){
-  S.sheet=o;const d=o.d,p=o.p,edit=!!o.id;
+  if(S.sheet!==o)guardaLeg();S.sheet=o;const d=o.d,p=o.p,edit=!!o.id;
   if(o.t==='conf')sheet.innerHTML=`<form novalidate><div class="row"><h2 id="st">Configurações</h2><button type="button" class="x" data-close aria-label="Fechar">${svg(I.x,20)}</button></div>
     ${owner?`<section><span class="fl">Quem tem acesso</span>${linha('Pessoal','Só você.')}<div class="acesso"><b>Faculdade</b><span>Você e quem estiver aqui embaixo.</span><div id="ac"><p class="dica">Buscando...</p></div></div></section>`:`<section><span class="fl">Seu acesso</span>${linha('Faculdade','Agenda e ideias')}</section>`}
     <div><span class="fl">A agenda abre em</span>${chips('vista',['Mês','Semana'],prefs.vista==='semana'?1:0)}</div>
@@ -687,7 +687,7 @@ function openSheet(o){
     ${p==='faculdade'&&st(x)<3?`<p class="prazo" style="margin:0">${txtPrazo(x.date)}</p>`:''}
     ${x.script?`<details><summary>Ver o roteiro</summary><p class="rot">${esc(x.script)}</p></details>`:''}
     <section><span class="fl">${arte?(um?'Arte do post':'Arte do carrossel'):car?(um?'Fotos pro post':'Fotos pro carrossel'):story?'Vídeos e fotos do story':'Cortes, na ordem do vídeo'}</span><div id="cl-corte" class="clips"></div>${arte?'':env('corte',car?'Mandar fotos':story?'Mandar material':'Mandar cortes',1)}<p class="dica"${arte?' style="margin-top:0"':''}>${arte?'No padrão da Estácio, em azul e branco, sem foto.':car?'Coloca aqui as fotos que quer usar. Ficam guardadas aqui, na ordem que você quiser.':'Cada vídeo pode ter até 1 minuto e meio. Eles sobem na qualidade original, então usa o Wi-Fi e deixa o app aberto até terminar.'}</p>${car&&owner?`<a id="faz" class="btn cacb" style="margin-top:12px;text-decoration:none" href="${esc(linkOk(prefs.link)?prefs.link:'https://claude.ai/new')}" target="_blank" rel="noopener">Fazer com a Cacau</a><p class="dica" id="fazd">Copia o pedido e abre a nossa conversa. Lá é só colar e enviar.</p>`:''}</section>
-    <section><span class="fl">${pr}</span><div id="cl-editado" class="clips"></div>${owner&&downloads?`<button type="button" id="gal" class="btn" style="width:100%;margin-bottom:12px" data-salvatudo hidden>Salvar na galeria</button>`:''}${owner?env('editado','Mandar '+pr.toLowerCase(),0)+(car?'':'<p class="dica">Quando a versão pronta subir, os cortes são apagados do app.</p>'):''}</section>${p==='faculdade'?caixaComs():''}
+    <section><span class="fl">${pr}</span><div id="cl-editado" class="clips"></div>${owner&&downloads?`<button type="button" id="gal" class="btn" style="width:100%;margin-bottom:12px" data-salvatudo hidden>Salvar na galeria</button>`:''}${owner?env('editado','Mandar '+pr.toLowerCase(),0)+(car?'':'<p class="dica">Quando a versão pronta subir, os cortes são apagados do app.</p>'):''}</section>${owner&&!story?`<section><label for="f-leg">Legenda</label><textarea id="f-leg" name="caption" maxlength="2200" placeholder="Escreve ou cola a legenda aqui" style="min-height:160px">${esc(d.caption??x.caption)}</textarea><button type="button" class="btn line" style="width:100%;margin-top:10px" data-salvaleg>Salvar legenda</button></section>`:''}${p==='faculdade'?caixaComs():''}
     <p class="err" role="alert" hidden></p><button type="button" class="btn line" data-previa>Ver a prévia</button><button type="button" class="del" data-abrepost>${owner?'Abrir o post':'Ver o roteiro'}</button></form>`;
     sig='';listaClips();
   }
@@ -859,20 +859,29 @@ async function clique(t,o){
   else if(t.dataset.mv){const l=clips(o.p,o.id,c.kind),v=l[l.indexOf(c)+ +t.dataset.mv];if(!v)return;t.disabled=true;try{await db.doc(o.p+'/'+c.id).update({order:v.order});await db.doc(o.p+'/'+v.id).update({order:c.order})}catch(e){err('Não mudou a ordem. Tenta de novo.')}t.disabled=false}
   else if('baixa' in t.dataset){t.disabled=true;t.textContent='Buscando...';try{await salvaArquivo(o.p,o.id,c)}catch(e){if(e?.code!=='declined')err(e?.code==='host_unavailable'?'O app do Claude não deixa baixar aqui. Abre pelo navegador.':'Não baixou. Tenta de novo.')}t.disabled=false;t.textContent='Baixar'}
 }
+/* A legenda na ficha das fotos: salva no botão e também ao sair do campo, pra não perder o que foi escrito */
+async function salvaLeg(o){
+  const x=data[o.p].find(x=>x.id===o.id),t=(o.d.caption??x?.caption??'').trim(),b=$('[data-salvaleg]',sheet),diz=m=>{if(S.sheet===o&&b)b.textContent=m};if(!x)return;
+  if(t===(x.caption||''))return diz(t?'Legenda salva':'Salvar legenda');
+  if(!db)return err('Ainda estou abrindo sua conta. Tenta de novo já já.');
+  diz('Salvando...');err('');try{await db.doc(o.p+'/'+o.id).update({caption:t});diz('Legenda salva')}catch(e){diz('Salvar legenda');if(S.sheet===o)err('Não salvou a legenda. Confere a internet e tenta de novo.')}
+}
 const abreRot=(p,id)=>{const x=data[p].find(x=>x.id===id);if(x)openSheet({t:'roteiro',p,id,tit:x.title,d:{script:x.script||''}})};
 sheet.addEventListener('click',e=>{
   if(!e.target.closest('#faz'))return;const o=S.sheet,x=data[o.p].find(x=>x.id===o.id)||{},dica=$('#fazd',sheet),t=`Cacau, vamos montar o ${x.format==='Post'?'post':'carrossel'} "${x.title}" do Glow Post (perfil ${NOME[o.p]}). ${o.p==='pessoal'?'Vou te mandar as fotos aqui.':'No padrão da Estácio, sem fotos.'}${x.script?'\n\nRoteiro:\n'+x.script:''}`;
   navigator.clipboard?.writeText(t).then(()=>{dica.textContent='Pedido copiado. É só colar na conversa.'}).catch(()=>{dica.textContent='Não consegui copiar. Me pede na conversa: monta o "'+x.title+'" do Glow Post.'});
 });
-const closeSheet=()=>{S.sheet=null;if(sheet.open)sheet.close();render()};
-sheet.addEventListener('close',()=>{S.sheet=null});
+const guardaLeg=()=>{const o=S.sheet;if(o?.t==='video'&&o.d.caption!==undefined)salvaLeg(o)};
+const closeSheet=()=>{guardaLeg();S.sheet=null;if(sheet.open)sheet.close();render()};
+sheet.addEventListener('close',()=>{guardaLeg();S.sheet=null});
 sheet.addEventListener('click',e=>{if(e.target===sheet)closeSheet()});
 const err=m=>{const e=$('.err',sheet);if(e){e.textContent=m;e.hidden=!m}};
 const newPost=(p,x={})=>({title:'',date:S.view==='agenda'?S.sel:today(),time:'18:00',format:'Reels',stage:0,script:'',...x});
 const uid=()=>(crypto.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2));
 
-sheet.addEventListener('input',e=>{if(S.sheet&&e.target.name)S.sheet.d[e.target.name]=e.target.value;if(e.target.name==='date'&&$('#prz',sheet))$('#prz',sheet).textContent=txtPrazo(e.target.value);if(e.target.name==='script'&&S.sheet?.t==='post'&&$('#ets',sheet))$('#ets',sheet).innerHTML=chips('stage',passos(S.sheet.p,S.sheet.d.format),passo(S.sheet.p,S.sheet.d))});
+sheet.addEventListener('input',e=>{if(e.target.id==='f-leg')$('[data-salvaleg]',sheet).textContent='Salvar legenda';if(S.sheet&&e.target.name)S.sheet.d[e.target.name]=e.target.value;if(e.target.name==='date'&&$('#prz',sheet))$('#prz',sheet).textContent=txtPrazo(e.target.value);if(e.target.name==='script'&&S.sheet?.t==='post'&&$('#ets',sheet))$('#ets',sheet).innerHTML=chips('stage',passos(S.sheet.p,S.sheet.d.format),passo(S.sheet.p,S.sheet.d))});
 sheet.addEventListener('change',async e=>{
+  if(e.target.id==='f-leg')return guardaLeg();
   if(e.target.dataset.envia){const l=[...e.target.files],k=e.target.dataset.envia;e.target.value='';if(l.length)manda(l,k);return}
   if(e.target.id!=='f-file')return;const f=e.target.files[0],o=S.sheet;if(!f||!o)return;
   const b=$('button.btn',sheet);b.disabled=true;b.textContent='Enviando arquivo...';err('');
@@ -919,6 +928,7 @@ sheet.addEventListener('click',async e=>{
   if(t.dataset.chave){const v=t.getAttribute('aria-checked')!=='true';t.disabled=true;err('');try{if(!(await glowAcesso.muda(t.dataset.chave,v)).length)throw 0;t.setAttribute('aria-checked',v)}catch(e){err('Não mudou. Tenta de novo.')}t.disabled=false;return}
   if('poe' in t.dataset){const v=$('#f-ac',sheet).value.trim();if(!/^\S+@\S+\.\S+$/.test(v))return err('Confere o e-mail.');t.disabled=true;err('');try{await glowAcesso.poe(v);acessos()}catch(e){t.disabled=false;err('Não liberou. Tenta de novo.')}return}
   if('comenta' in t.dataset)return comenta();
+  if('salvaleg' in t.dataset)return salvaLeg(o);
   if('jaagendei' in t.dataset){const a=[o.d.stage,o.d.agendado];poePasso('pessoal',o.d,4);$('form',sheet).requestSubmit($('button.btn:not([type])',sheet));if($('.err',sheet)&&!$('.err',sheet).hidden)[o.d.stage,o.d.agendado]=a;return}
   if('japostei' in t.dataset){const a=o.d.stage;o.d.stage=3;$('form',sheet).requestSubmit($('button.btn:not([type])',sheet));if($('.err',sheet)&&!$('.err',sheet).hidden)o.d.stage=a;return}
   if('opina' in t.dataset)return opina(t,o);
