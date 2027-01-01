@@ -25,7 +25,7 @@ nav{padding-bottom:max(6px,env(safe-area-inset-bottom))!important}
 </style>
 <meta name="theme-color" content="#ffffff"><meta name="apple-mobile-web-app-title" content="Glow Post"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icone-180.png"><link rel="icon" href="icone-192.png">
-<script src="glow.js?v=b989ac5a"></script>
+<script src="glow.js?v=9c5d9b4d"></script>
 </head>
 <body>
 <style>
@@ -546,10 +546,13 @@ async function trazPacote(txt){
   }
   return {novos,mudou};
 }
-async function mandaPost(p,id){
+/* arquivo guardado: pega pelo caminho direto; o link da imagem na tela às vezes trava no iPhone */
+async function pega(id){if(assets?.get)try{return await assets.get(id)}catch(e){}const u=glowUrl(id);if(u.startsWith('data:'))throw 0;const q=await fetch(u,{cache:'reload'});if(!q.ok)throw 0;return q.blob()}
+async function copiaF(id){if(assets.copy)try{return await assets.copy(id)}catch(e){}return assets.upload(await pega(id),'faculdade')}
+async function mandaPost(p,id,anda){
   const x=data[p].find(x=>x.id===id);if(!x||!db||!eu)throw 0;
   const snap={title:x.title,format:x.format,date:x.date,time:x.time||'',stage:st(x),caption:x.caption||'',script:x.script||'',imgs:[]};
-  if(p==='pessoal')for(const c of imagens(p,x).slice(0,20)){const q=await fetch(glowUrl(c.asset));if(!q.ok)throw 0;const a=await assets.upload(await q.blob(),'faculdade');snap.imgs.push({asset:a.id,media:c.media||'video'})}
+  if(p==='pessoal'){const l=imagens(p,x).slice(0,20);try{for(const c of l){anda?.(snap.imgs.length+1,l.length);const a=await copiaF(c.asset);snap.imgs.push({asset:a.id,media:c.media||'video'})}}catch(e){snap.imgs.forEach(i=>assets.delete(i.asset).catch(()=>{}));throw e}}
   await db.doc('faculdade/'+uid()).set({type:'msg',text:'',ref:{p,id},...(p==='pessoal'?{snap}:{}),by:eu,createdAt:Date.now()});
 }
 const papoV=()=>`<div class="top">${sw()}${av()}</div><h1 class="big">Bate-papo</h1><p class="sub">Combinados da faculdade. Dá pra mandar foto, post e comentar.</p><div id="msgs" class="msgs"></div><form id="papo"><div id="papo-fts" hidden></div><button type="button" class="mais" data-envpost aria-label="Mandar um post">${svg(I.cal,22)}</button><span class="mais file"><input id="f-foto" type="file" accept="image/*" multiple><label for="f-foto" aria-label="Mandar foto">${svg(I.img,22)}</label></span><input id="f-msg" aria-label="Escrever mensagem" placeholder="Mensagem" maxlength="2000" autocomplete="off"><button class="btn" aria-label="Enviar">${svg('<path d="M4.500 12L20 4.500 15.500 20l-3.500-6.500z"/>',20)}</button></form><p class="err" id="papo-err" role="alert" hidden></p>`;
@@ -884,7 +887,7 @@ async function toqueFicha(t,o){
       else for(const m of o.plano.mover.filter(m=>!m.fica&&!o.ok.some(k=>k.id===m.x.id))){await db.doc('pessoal/'+m.x.id).update({date:m.para});o.ok.push({id:m.x.id,de:m.x.date})}
       if(S.sheet!==o)return;if(volta)return closeSheet();o.feito=[...o.ok];openSheet(o)}
     catch(e){if(S.sheet===o){t.disabled=false;err('Não terminou. Confere a internet e toca de novo, que eu continuo de onde parei.')}}return}
-  if('baixafoto' in d){t.disabled=true;try{const q=await fetch(B(o.asset));if(!q.ok)throw 0;await downloads.save({filename:'Foto do bate-papo.jpg',data:await q.blob()})}catch(e){if(e?.code!=='declined')err('Não salvou. Tenta de novo.')}t.disabled=false;return}
+  if('baixafoto' in d){t.disabled=true;try{await downloads.save({filename:'Foto do bate-papo.jpg',data:await pega(o.asset)})}catch(e){if(e?.code!=='declined')err('Não salvou. Tenta de novo.')}t.disabled=false;return}
   return false;
 }
 /* Barra de baixo com cinco abas; cada par divide uma, com o botãozinho de trocar no alto */
@@ -1046,7 +1049,7 @@ async function* fatia(m,f){
   if(vp.length)yield await fecha(Infinity);
 }
 async function junta(partes){
-  const m=await midia(),fs=[];for(const p of partes){const q=await fetch(glowUrl(p.id));if(!q.ok)throw 0;fs.push({...await faixas(m,await q.blob()),off:p.off-partes[0].off})}
+  const m=await midia(),fs=[];for(const p of partes){fs.push({...await faixas(m,await pega(p.id)),off:p.off-partes[0].off})}
   const corre=async function*(k){for(const f of fs)if(f[k])for await(const p of new m.EncodedPacketSink(f[k]).packets())yield p.clone({timestamp:p.timestamp+f.off})};
   const comA=fs.find(f=>f.a);return grava(m,fs[0].v,comA?.a,corre('V'),corre('A'),0,fs[0].rot);
 }
@@ -1105,7 +1108,7 @@ const limpa={};
 async function apagaClip(p,c){await db.doc(p+'/'+c.id).delete();pedacos(c).forEach(p=>assets?.delete(p.id).catch(()=>{}))}
 async function salvaArquivo(p,id,c){
   const x=data[p].find(x=>x.id===id),i=clips(p,id,c.kind).indexOf(c)+1,ps=pedacos(c);let b;
-  if(ps.length>1)b=await junta(ps);else{const q=await fetch(glowUrl(c.asset));if(!q.ok)throw 0;b=await q.blob()}
+  if(ps.length>1)b=await junta(ps);elseb=await pega(c.asset)
   const ext={'image/png':'png','image/jpeg':'jpg','image/webp':'webp','image/gif':'gif','video/webm':'webm'}[b.type]||'mp4';
   await downloads.save({filename:`${(x?.title||'post').replace(/[^\p{L}\p{N} _-]/gu,'').slice(0,60).trim()||'post'} - ${c.kind==='corte'?'corte':'pronto'} ${i}.${ext}`,data:b});
 }
@@ -1203,7 +1206,7 @@ sheet.addEventListener('click',async e=>{
   if(t.dataset.tema)return abreRot(o.p,t.dataset.tema);
   if('temanovo' in t.dataset)return openSheet({t:'post',p:o.p,novo:'Reels',d:newPost(o.p,{date:today()})});
   if(t.dataset.enviaId){t.disabled=true;try{await mandaPost(t.dataset.enviaP,t.dataset.enviaId);closeSheet();setTimeout(()=>scrollTo(0,document.body.scrollHeight),200)}catch(e){t.disabled=false;err('Não mandou. Confere a internet e tenta de novo.')}return}
-  if('manda' in t.dataset){if(o.p==='pessoal'&&!t.dataset.sure){t.dataset.sure=1;t.textContent='Ela vai ver a prévia, a legenda e o roteiro. Mandar?';return}t.disabled=true;try{await mandaPost(o.p,o.id);t.textContent='Mandado! Tá no bate-papo'}catch(e){t.disabled=false;err('Não mandou. Confere a internet e tenta de novo.')}return}
+  if('manda' in t.dataset){if(o.p==='pessoal'&&!t.dataset.sure){t.dataset.sure=1;t.textContent='Ela vai ver a prévia, a legenda e o roteiro. Mandar?';return}t.disabled=true;t.textContent='Mandando...';try{await mandaPost(o.p,o.id,(a,b)=>{t.textContent=`Mandando ${a} de ${b}...`});t.textContent='Mandado! Tá no bate-papo'}catch(e){t.disabled=false;t.textContent='Tentar de novo';err('Não mandou. Confere a internet e tenta de novo.')}return}
   if('abrecola' in t.dataset)return openSheet({t:'cola',p:'pessoal',d:{cola:''}});
   if('levasite' in t.dataset){const n=levaveis().length,tx=pacote();try{await navigator.clipboard.writeText(tx);t.textContent='Copiado! Agora cola no site'}catch(e){t.insertAdjacentHTML('afterend','<textarea id="f-leva" readonly aria-label="Texto pra copiar" style="margin-top:12px"></textarea>');const f=$('#f-leva',sheet);f.value=tx;f.focus();f.select();err('Não consegui copiar sozinha. O texto está selecionado, é só copiar.')}return}
   if('traz' in t.dataset){if(!db||loading())return err('Ainda estou abrindo sua conta. Tenta de novo já já.');t.disabled=true;t.textContent='Trazendo...';err('');try{const q=await trazPacote(o.d.cola||'');o.d.cola='';const f=$('#f-cola',sheet);if(f)f.value='';t.textContent=q.novos||q.mudou?`Pronto! ${plural(q.novos,'novo','novos')}, ${plural(q.mudou,'atualizado','atualizados')}`:'Já estava tudo aqui'}catch(e){t.textContent='Trazer pro Glow Post';err(e?.msg||'Não trouxe tudo. Confere a internet e tenta de novo, sem medo de repetir.')}t.disabled=false;return}
