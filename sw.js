@@ -1,5 +1,5 @@
 /* abre rápido e sem internet mostra a última versão; dados e arquivos nunca passam por aqui */
-const C='glow-20270101b',L=['./','glow.js?v=9c5d9b4d','mediabunny.min.mjs','manifest.webmanifest','icone-192.png'];
+const C='glow-20270101c',L=['./','glow.js?v=9c5d9b4d','mediabunny.min.mjs','manifest.webmanifest','icone-192.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(L.map(x=>new Request(x,{cache:'reload'})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET'||u.origin!==location.origin||(u.search&&!u.search.startsWith('?v=')))return;

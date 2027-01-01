@@ -548,12 +548,18 @@ async function trazPacote(txt){
 }
 /* arquivo guardado: pega pelo caminho direto; o link da imagem na tela às vezes trava no iPhone */
 async function pega(id){if(assets?.get)try{return await assets.get(id)}catch(e){}const u=glowUrl(id);if(u.startsWith('data:'))throw 0;const q=await fetch(u,{cache:'reload'});if(!q.ok)throw 0;return q.blob()}
-async function copiaF(id){if(assets.copy)try{return await assets.copy(id)}catch(e){}return assets.upload(await pega(id),'faculdade')}
+const espera=ms=>new Promise(o=>setTimeout(o,ms)),visivel=()=>document.hidden?new Promise(o=>{const f=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',f);o()}};document.addEventListener('visibilitychange',f)}):Promise.resolve();
+/* internet fraca ou app em segundo plano derrubam o pedido: espera a tela voltar e tenta de novo */
+async function insiste(f,n=4){for(let i=1;;i++){await visivel();try{return await f()}catch(e){if(i>=n)throw e;await espera(700*i)}}}
+const copiaF=id=>insiste(async()=>{if(assets.copy)return assets.copy(id);return assets.upload(await pega(id),'faculdade')}).catch(async()=>assets.upload(await pega(id),'faculdade'));
+const indo=new Set();
 async function mandaPost(p,id,anda){
-  const x=data[p].find(x=>x.id===id);if(!x||!db||!eu)throw 0;
+  const x=data[p].find(x=>x.id===id),ch=p+id;if(!x||!db||!eu)throw 0;if(indo.has(ch))return;indo.add(ch);try{
   const snap={title:x.title,format:x.format,date:x.date,time:x.time||'',stage:st(x),caption:x.caption||'',script:x.script||'',imgs:[]};
-  if(p==='pessoal'){const l=imagens(p,x).slice(0,20);try{for(const c of l){anda?.(snap.imgs.length+1,l.length);const a=await copiaF(c.asset);snap.imgs.push({asset:a.id,media:c.media||'video'})}}catch(e){snap.imgs.forEach(i=>assets.delete(i.asset).catch(()=>{}));throw e}}
-  await db.doc('faculdade/'+uid()).set({type:'msg',text:'',ref:{p,id},...(p==='pessoal'?{snap}:{}),by:eu,createdAt:Date.now()});
+  if(p==='pessoal'){const l=imagens(p,x).slice(0,20);let n=0;anda?.(0,l.length);const q=await Promise.allSettled(l.map(c=>copiaF(c.asset).then(a=>{anda?.(++n,l.length);return {asset:a.id,media:c.media||'video'}})));
+    if(q.some(z=>z.status==='rejected')){q.forEach(z=>z.value&&assets.delete(z.value.asset).catch(()=>{}));throw 0}snap.imgs=q.map(z=>z.value)}
+  const novo=uid(),quando=Date.now();await insiste(()=>db.doc('faculdade/'+novo).set({type:'msg',text:'',ref:{p,id},...(p==='pessoal'?{snap}:{}),by:eu,createdAt:quando}));
+  }finally{indo.delete(ch)}
 }
 const papoV=()=>`<div class="top">${sw()}${av()}</div><h1 class="big">Bate-papo</h1><p class="sub">Combinados da faculdade. Dá pra mandar foto, post e comentar.</p><div id="msgs" class="msgs"></div><form id="papo"><div id="papo-fts" hidden></div><button type="button" class="mais" data-envpost aria-label="Mandar um post">${svg(I.cal,22)}</button><span class="mais file"><input id="f-foto" type="file" accept="image/*" multiple><label for="f-foto" aria-label="Mandar foto">${svg(I.img,22)}</label></span><input id="f-msg" aria-label="Escrever mensagem" placeholder="Mensagem" maxlength="2000" autocomplete="off"><button class="btn" aria-label="Enviar">${svg('<path d="M4.500 12L20 4.500 15.500 20l-3.500-6.500z"/>',20)}</button></form><p class="err" id="papo-err" role="alert" hidden></p>`;
 document.addEventListener('submit',async e=>{
@@ -1205,8 +1211,8 @@ sheet.addEventListener('click',async e=>{
   if('opina' in t.dataset)return opina(t,o);
   if(t.dataset.tema)return abreRot(o.p,t.dataset.tema);
   if('temanovo' in t.dataset)return openSheet({t:'post',p:o.p,novo:'Reels',d:newPost(o.p,{date:today()})});
-  if(t.dataset.enviaId){t.disabled=true;try{await mandaPost(t.dataset.enviaP,t.dataset.enviaId);closeSheet();setTimeout(()=>scrollTo(0,document.body.scrollHeight),200)}catch(e){t.disabled=false;err('Não mandou. Confere a internet e tenta de novo.')}return}
-  if('manda' in t.dataset){if(o.p==='pessoal'&&!t.dataset.sure){t.dataset.sure=1;t.textContent='Ela vai ver a prévia, a legenda e o roteiro. Mandar?';return}t.disabled=true;t.textContent='Mandando...';try{await mandaPost(o.p,o.id,(a,b)=>{t.textContent=`Mandando ${a} de ${b}...`});t.textContent='Mandado! Tá no bate-papo'}catch(e){t.disabled=false;t.textContent='Tentar de novo';err('Não mandou. Confere a internet e tenta de novo.')}return}
+  if(t.dataset.enviaId){const sm=$('small',t),era=sm?.textContent;sheet.querySelectorAll('[data-envia-id]').forEach(b=>b.disabled=true);if(sm)sm.textContent='Mandando...';try{await mandaPost(t.dataset.enviaP,t.dataset.enviaId,(a,b)=>{if(sm&&b)sm.textContent=`Mandando ${a} de ${b}...`});if(S.sheet===o)closeSheet();setTimeout(()=>scrollTo(0,document.body.scrollHeight),200)}catch(e){sheet.querySelectorAll('[data-envia-id]').forEach(b=>b.disabled=false);if(sm)sm.textContent=era;err('Não mandou. Confere a internet e tenta de novo.')}return}
+  if('manda' in t.dataset){if(o.p==='pessoal'&&!t.dataset.sure){t.dataset.sure=1;t.textContent='Ela vai ver a prévia, a legenda e o roteiro. Mandar?';return}t.disabled=true;t.textContent='Mandando...';try{await mandaPost(o.p,o.id,(a,b)=>{t.textContent=b?`Mandando ${a} de ${b}...`:'Mandando...'});t.textContent='Mandado! Tá no bate-papo'}catch(e){t.disabled=false;t.textContent='Tentar de novo';err('Não mandou. Confere a internet e tenta de novo.')}return}
   if('abrecola' in t.dataset)return openSheet({t:'cola',p:'pessoal',d:{cola:''}});
   if('levasite' in t.dataset){const n=levaveis().length,tx=pacote();try{await navigator.clipboard.writeText(tx);t.textContent='Copiado! Agora cola no site'}catch(e){t.insertAdjacentHTML('afterend','<textarea id="f-leva" readonly aria-label="Texto pra copiar" style="margin-top:12px"></textarea>');const f=$('#f-leva',sheet);f.value=tx;f.focus();f.select();err('Não consegui copiar sozinha. O texto está selecionado, é só copiar.')}return}
   if('traz' in t.dataset){if(!db||loading())return err('Ainda estou abrindo sua conta. Tenta de novo já já.');t.disabled=true;t.textContent='Trazendo...';err('');try{const q=await trazPacote(o.d.cola||'');o.d.cola='';const f=$('#f-cola',sheet);if(f)f.value='';t.textContent=q.novos||q.mudou?`Pronto! ${plural(q.novos,'novo','novos')}, ${plural(q.mudou,'atualizado','atualizados')}`:'Já estava tudo aqui'}catch(e){t.textContent='Trazer pro Glow Post';err(e?.msg||'Não trouxe tudo. Confere a internet e tenta de novo, sem medo de repetir.')}t.disabled=false;return}
