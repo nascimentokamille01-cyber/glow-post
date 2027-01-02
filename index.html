@@ -68,6 +68,7 @@ nav{padding-bottom:max(6px,env(safe-area-inset-bottom))!important}
 .time{width:52px;flex:none;font-size:18px;font-weight:600;color:var(--deep)}
 .num{font:500 .94em Figtree,system-ui,sans-serif}
 .meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:7px;font-size:14px;color:var(--mute)}
+.tst{display:block}.tsa{display:block;width:100%;text-align:left;min-height:44px}.tsa b{display:block}.tst .ok{margin-top:12px;background:var(--soft)}
 .selos{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-top:8px}.selo{padding:3px 11px;border-radius:99px;font-weight:600;font-size:13px;line-height:1.5}.s-jojo{background:#DCD4F1;color:#3D3270}.s-cacau{background:#EBD9CC;color:#4A2E20}.s-kami{background:#FBD9E4;color:#7A1638}.selog{font-size:13px;color:var(--mute)}
 .tag{padding:3px 10px;border-radius:99px;font-weight:600;font-size:13px}
 .si{background:#fff;color:#A00F53;box-shadow:inset 0 0 0 1px #E8A9C6}.s0{background:#F3DCD7;color:#7A2036}.s1{background:#FCE1EE;color:#A00F53}.s2{background:#B5125F;color:#fff}.s3{background:#7A2036;color:#fff}.sa{background:#FEF6F4;color:#7A2036;box-shadow:inset 0 0 0 1.5px #7A2036}
@@ -222,7 +223,8 @@ const ordem=(a,b)=>(a.date+(a.time||'99')).localeCompare(b.date+(b.time||'99'));
 /* De quem foi a ideia: kami, jojo ou cacau. "por" é quem guardou */
 const QUEM={kami:'Kami',jojo:'Jojo',cacau:'Cacau'},euSou=()=>owner?'kami':'jojo';
 const selo=x=>{if(!QUEM[x.de])return '';const g=x.por&&x.por!==x.de&&x.por!==euSou()?`, a ${QUEM[x.por]} guardou`:'';return `<span class="selo s-${x.de}">Ideia da ${QUEM[x.de]}</span>${g?`<span class="selog">${g.slice(2)}</span>`:''}`};
-const ideas=p=>data[p].filter(x=>x.type==='idea'&&!x.insp).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+const ideas=p=>data[p].filter(x=>x.type==='idea'&&!x.insp&&!x.teste).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
+const testes=p=>data[p].filter(x=>x.type==='idea'&&x.teste).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
 const insps=p=>data[p].filter(x=>x.type==='idea'&&x.insp).sort((a,b)=>(b.createdAt||0)-(a.createdAt||0));
 const st=x=>Math.min(3,Math.max(0,x.stage|0));
 const quando=x=>{const n=Math.round((dt(x.date)-dt(today()))/864e5),h=x.time?', '+hora(x.time):'';return (n<-1?`atrasado ${-n} dias`:n===-1?'era pra ontem':n===0?'hoje'+h:n===1?'amanhã'+h:DIA[dt(x.date).getDay()].toLowerCase()+h)};
@@ -401,16 +403,22 @@ function agenda(){
 }
 const kindIco=x=>x.asset?(x.assetType==='video'?'vid':'img'):x.link?'link':'pen';
 const COPIAR=['A formatação','A ideia de edição','O jeito de fazer'];
-const ABAS=()=>S.prof==='pessoal'?[['guard','Guardadas'],['gan','Ganchos'],['reels','Reels'],['carr','Carrossel'],['sto','Stories'],['lug','Lugares'],['insp','Inspirações']]:[['guard','Guardadas'],...(owner?[['gan','Ganchos'],['reu','Reuniões']]:[]),['reels','Reels'],['carr','Carrossel'],['insp','Inspirações']];
+const ABAS=()=>S.prof==='pessoal'?[['guard','Guardadas'],['teste','Reels teste'],['gan','Ganchos'],['reels','Reels'],['carr','Carrossel'],['sto','Stories'],['lug','Lugares'],['insp','Inspirações']]:[['guard','Guardadas'],...(owner?[['gan','Ganchos'],['reu','Reuniões']]:[]),['reels','Reels'],['carr','Carrossel'],['insp','Inspirações']];
 const abaI=()=>ABAS().some(a=>a[0]===S.ia)?S.ia:'guard';
 function ideiasV(){
   const l=ideas(S.prof),k=abaI();
-  return `<div class="top">${sw()}${av()}</div>${subP()}<div class="abas">${ABAS().map(([v,t])=>`<button data-ia="${v}" aria-pressed="${k===v}">${t}</button>`).join('')}</div>${k==='insp'?inspV():k==='gan'?ganchosV():k==='reu'?reunioesV():k!=='guard'?bancoV(k):`<h1 class="big">Teve uma ideia?</h1><p class="sub">Joga aqui antes que ela fuja.</p>
+  return `<div class="top">${sw()}${av()}</div>${subP()}<div class="abas">${ABAS().map(([v,t])=>`<button data-ia="${v}" aria-pressed="${k===v}">${t}</button>`).join('')}</div>${k==='insp'?inspV():k==='teste'?testesV():k==='gan'?ganchosV():k==='reu'?reunioesV():k!=='guard'?bancoV(k):`<h1 class="big">Teve uma ideia?</h1><p class="sub">Joga aqui antes que ela fuja.</p>
   <div class="quick">${[['mic','Falar'],['pen','Escrever'],['img','Print'],['link','Link'],['vid','Vídeo']].map(([k,t])=>`<button data-idea="${k}">${svg(I[k],20)}${t}</button>`).join('')}</div>
   <h2 class="lab">Guardadas</h2>
   ${!ready[S.prof]?'<p class="sub">Buscando suas ideias...</p>':l.length?`<ul class="list">${l.map(x=>`<li><button class="card" data-openidea="${esc(x.id)}"><span class="tile">${x.asset&&x.assetType!=='video'?`<img alt="" src="${glowUrl(x.asset)}">`:svg(I[kindIco(x)],20)}</span><span class="g"><b>${esc((x.text||x.link||(x.assetType==='video'?'Vídeo de referência':'Print de inspiração')).slice(0,120))}</b><small>${new Date(x.createdAt||Date.now()).toLocaleDateString('pt-BR',{day:'numeric',month:'long'})}</small>${selo(x)?`<span class="selos">${selo(x)}</span>`:''}</span>${svg(I.r,20)}</button></li>`).join('')}</ul>`:'<div class="empty">Suas ideias vão aparecer aqui.</div>'}`}`;
 }
 /* Inspirações: posts de qualquer tema, guardados pela forma e não pelo assunto */
+/* Reels de teste: só pra quem ainda não segue; ficam fora da agenda */
+function testesV(){
+  const l=testes(S.prof),a=l.filter(x=>!x.testado),b=l.filter(x=>x.testado),it=x=>{const [t,...m]=(x.text||x.link||'Reels teste').split('\n');return `<li class="card tst"><button class="tsa" data-openidea="${esc(x.id)}"><b>${esc(t.slice(0,140))}</b>${m.join(' ').trim()?`<small class="trecho">${esc(m.join(' ').trim().slice(0,240))}</small>`:''}${selo(x)?`<span class="selos">${selo(x)}</span>`:''}</button><button class="ok" data-testei="${esc(x.id)}">${x.testado?'Voltar pra fila':'Já postei'}</button></li>`};
+  return `<h1 class="big">Reels teste</h1><p class="sub">Aparecem primeiro pra quem ainda não te segue. Ficam só aqui, fora da agenda.</p><button class="btn" style="width:100%" data-novoteste>${svg(I.plus,20)}Nova ideia de teste</button>
+  ${!ready[S.prof]?'<p class="sub">Buscando seus testes...</p>':`<h2 class="lab">Pra gravar</h2>${a.length?`<ul class="list">${a.map(it).join('')}</ul>`:'<div class="empty">As ideias de teste aparecem aqui.</div>'}${b.length?`<h2 class="lab">Já postados</h2><ul class="list">${b.map(it).join('')}</ul>`:''}`}`;
+}
 function inspV(){
   const l=insps(S.prof);
   return `<h1 class="big">Inspirações</h1><p class="sub">Posts de qualquer tema, pra copiar o jeito e usar no seu.</p><button class="btn" style="width:100%" data-insp>${svg(I.plus,20)}Guardar inspiração</button>
@@ -990,7 +998,7 @@ function openSheet(o){
     ${media(d)}${safe(d.link)?`<a href="${esc(d.link)}" target="_blank" rel="noopener">Abrir a referência</a>`:''}
     ${edit?(p==='faculdade'?caixaComs():caixaCac(o)):''}
     <p class="err" role="alert" hidden></p><div class="acts"><button class="btn">Salvar</button>${edit&&st(d)<3?`${p==='pessoal'&&!agd(d)?'<button type="button" class="btn line" data-jaagendei>Já agendei</button>':''}<button type="button" class="btn line" data-japostei>${p==='pessoal'?'Já foi postado':'Já enviei pro Drive'}</button>`:''}${edit?`<button type="button" class="btn line" data-previa>Ver a prévia</button><button type="button" class="btn line" data-abrevideo>${foto(d)?p==='pessoal'?'Fotos do post':'Arte do post':'Vídeos do post'}</button><button type="button" class="del" data-del>Apagar post</button>`:''}</div></form>`;
-  else sheet.innerHTML=`<form novalidate><div class="row"><h2 id="st">${d.insp?edit?'Inspiração':'Nova inspiração':edit?'Ideia':'Nova ideia'}</h2><button type="button" class="x" data-close aria-label="Fechar">${svg(I.x,20)}</button></div>
+  else sheet.innerHTML=`<form novalidate><div class="row"><h2 id="st">${d.insp?edit?'Inspiração':'Nova inspiração':d.teste?'Reels teste':edit?'Ideia':'Nova ideia'}</h2><button type="button" class="x" data-close aria-label="Fechar">${svg(I.x,20)}</button></div>
     ${o.k==='mic'?'<div class="note" style="margin:0">Toca no microfone do teclado e fala. O texto aparece sozinho.</div>':''}
     ${d.insp?'':owner?`<div><span class="fl">De quem foi a ideia?</span><div class="chips" role="group">${Object.entries(QUEM).map(([k,n])=>`<button type="button" data-dequem="${k}" aria-pressed="${(d.de||(edit?'':'kami'))===k}">${k==='kami'?'Minha':n}</button>`).join('')}</div></div>`:selo(d)?`<div class="selos" style="margin:0">${selo(d)}</div>`:''}
     ${d.insp?`<div><span class="fl">O que você quer copiar daqui?</span><div class="chips" role="group">${COPIAR.map((t,i)=>`<button type="button" data-cop="${i}" aria-pressed="${(d.copiar||[]).includes(i)}">${t}</button>`).join('')}</div></div>`:''}<div><label for="f-text">${d.insp?'O que te chamou atenção':'A ideia'}</label><textarea id="f-text" name="text" maxlength="4000">${esc(d.text)}</textarea></div>
@@ -998,7 +1006,7 @@ function openSheet(o){
     <div id="md">${media(d)}</div>
     ${assets?`<div class="file"><input id="f-file" type="file" accept="${o.k==='vid'?'video/*':o.k==='img'?'image/*':'image/*,video/*'}"><label class="btn line" for="f-file">${svg(I.up,20)}${d.asset?'Trocar arquivo':'Colocar print ou vídeo'}</label></div>`:''}
     ${safe(d.link)?`<a href="${esc(d.link)}" target="_blank" rel="noopener">Abrir link</a>`:''}
-    <p class="err" role="alert" hidden></p><div class="acts"><button class="btn">${d.insp?'Salvar inspiração':'Salvar ideia'}</button>${edit?`<button type="button" class="btn line" data-virar>${d.insp?'Usar em outro tema':'Virar post'}</button><button type="button" class="del" data-del>${d.insp?'Apagar inspiração':'Apagar ideia'}</button>`:''}</div></form>`;
+    <p class="err" role="alert" hidden></p><div class="acts"><button class="btn">${d.insp?'Salvar inspiração':'Salvar ideia'}</button>${edit?`<button type="button" class="btn line" data-virar>${d.insp?'Usar em outro tema':d.teste?'Virar reels normal':'Virar post'}</button><button type="button" class="del" data-del>${d.insp?'Apagar inspiração':'Apagar ideia'}</button>`:''}</div></form>`;
   if(o.t==='conf'&&owner)acessos();
   listaComs();if(o.t==='conf')pintaAvisos();
   sheet.classList.toggle('fac',(o.cor||p)==='faculdade');sheet.classList.toggle('cac',!!o.cac);sheet.classList.toggle('lav',o.t==='previa'&&p==='pessoal'&&(S.view==='papo'||!owner));
@@ -1180,7 +1188,7 @@ sheet.addEventListener('submit',async e=>{
   else{
     let l=(d.link||'').trim();if(l&&!/^https?:\/\//i.test(l))l='https://'+l;l=l.replace(/^http:/i,'https:');
     if(!(d.text||'').trim()&&!l&&!d.asset)return err('Escreve a ideia, cola um link ou manda um arquivo.');
-    doc={type:'idea',text:(d.text||'').trim(),link:l,...(d.insp?{insp:true,copiar:d.copiar||[]}:d.de?{de:d.de}:o.id?{}:{de:euSou()}),...(o.id||d.insp?{}:{por:euSou()})};
+    doc={type:'idea',text:(d.text||'').trim(),link:l,...(d.insp?{insp:true,copiar:d.copiar||[]}:d.de?{de:d.de}:o.id?{}:{de:euSou()}),...(o.id||d.insp?{}:{por:euSou()}),...(d.teste?{teste:true}:{})};
   }
   if(o.t==='post'&&d.link)doc.link=d.link;
   if(d.asset){doc.asset=d.asset;doc.assetType=d.assetType}
@@ -1295,6 +1303,8 @@ document.addEventListener('click',e=>{
   else if(d.ia){S.ia=d.ia;gerE='';const x=$('.abas')?.scrollLeft||0;render();if($('.abas'))$('.abas').scrollLeft=x}
   else if(d.li){S.legi=d.li==='1';render()}
   else if(d.prev)openSheet({t:'previa',p:d.p,id:d.prev,d:{}});
+  else if('novoteste' in d)openSheet({t:'idea',p:S.prof,d:{text:'',link:'',teste:true}});
+  else if(d.testei){const x=data[S.prof].find(x=>x.id===d.testei);if(!x||!db)return;t.disabled=true;db.doc(S.prof+'/'+x.id).update({testado:!x.testado}).catch(()=>{t.disabled=false;t.textContent='Não salvou. Tentar de novo'})}
   else if('insp' in d)openSheet({t:'idea',p:S.prof,d:{text:'',link:'',insp:true,copiar:[]}});
   else if(d.gera)gera(d.gera);
   else if(d.geraleg)geraLeg(d.geraleg);
